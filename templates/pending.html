@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block main %}
+<article class="panel waiting"><div class="eyebrow">{{g.room.conference}}</div>
+<h1>{{g.me.country|flag}} {{countries[g.me.country]}}</h1>
+<h2>Awaiting chair approval</h2>
+<p>Your request to join {{g.room.committee}} is in. This page will update automatically when the chair reviews your seat.</p>
+<p>Room code <strong>{{g.room.code}}</strong></p>
+<a class="secondary" href="/">Refresh</a>
+</article>
+{% endblock %}

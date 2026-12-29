@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+{% macro person(m) %}
+<div class="person"><span class="flag">{{m.country|flag}}</span><span>{{countries[m.country]}}<small>{{m.name}}</small></span></div>
+{% endmacro %}
+{% macro badge(value) %}<span class="badge {{value|lower|replace(' ','-')}}">{{value}}</span>{% endmacro %}
+{% macro record(r, expanded=false) %}
+<details class="record" {% if expanded %}open{% endif %}>
+<summary><span class="stamp">{{icon('vote')}}</span><span class="recordtitle">{{r.title}}<small>{{r.kind}} · {{r.rule}}</small></span>{{badge(r.outcome)}}{{icon('down')}}</summary>
+<div class="summary"><div class="stats">{% for n, t in [(r.yes,'For'),(r.no,'Against'),(r.abstentions,'Abstain'),(r.eligible-r.cast_count,'Uncast')] %}<div><strong>{{n}}</strong>{{t}}</div>{% endfor %}</div>
+<p>{{r.cast_count}} of {{r.eligible}} cast · Quorum {{r.quorum}} · {{r.closed[:16]}} UTC</p></div>
+</details>
+{% endmacro %}
+{% macro waiting_vote(m) %}
+{% if m.id in seats %}{{badge('Voted' if seats[m.id].voted else 'Awaiting')}}{% else %}{{badge(labels[m.status])}}{% endif %}
+{% endmacro %}
+{% macro invitebutton() %}<button class="secondary" data-dialog="invite">{{icon('add')}} Invite delegates</button>{% endmacro %}
+{% block main %}
+<div class="heading">
+<div><div class="eyebrow">{{g.room.conference}}</div>
+<h1>{{g.room.committee if page=='floor' else 'Delegates' if page=='delegates' else 'Voting records'}}</h1></div>
+<div class="actions">
+{% if g.chair and page!='records' %}
+<button class="code" data-copy="{{g.room.code}}" title="Copy room code">Room <b>{{g.room.code}}</b>{{icon('copy')}}</button>
+{{invitebutton()}}
+{% elif g.chair %}<a class="secondary" href="/records.csv">{{icon('download')}} Export CSV</a>
+{% else %}{{person(g.me)}}{{badge(labels[g.me.status])}}{% endif %}
+</div>
+</div>
+{% if g.chair %}
+<dialog id="invite">{{dismiss()}}<h2>Invite delegates</h2><p>Share this room code. Delegates can request a seat with their name, country and a passphrase.</p>
+<button class="bigcode" data-copy="{{g.room.code}}">{{g.room.code}} {{icon('copy')}}</button>
+<p class="hint">Local preview links work on this device. Use a private window to try another account.</p>
+<button class="primary" data-copy="{{invite}}">{{icon('copy')}} Copy registration link</button>
+</dialog>
+{% endif %}
+{% if page=='floor' %}
+<div class="layout">
+<div class="column">
+<section class="panel ballot">
+<div class="hero">
+<div class="live {{'idle' if not motion}}">{{'Voting open' if motion else 'Ready for debate'}}</div>
+<h2>{{motion.title if motion else 'The floor is open'}}</h2>
+<div class="meta">{% if motion %}{{motion.kind}} <i></i> {{motion.rule}}{% else %}{{checked}} present <i></i> {{members|length}} registered{% endif %}</div>
+</div>
+<div class="body">
+{% if motion %}
+<div class="between"><h3>Ballots received</h3><span class="count"><b>{{count}}</b> of {{seats|length}}</span></div>
+<div class="progress" role="progressbar" aria-label="Ballots received" aria-valuemin="0" aria-valuenow="{{count}}" aria-valuemax="{{seats|length}}"><div style="width:{{100*count/(seats|length)}}%"></div></div>
+<div class="between sub"><span>{{seats|length-count}} remaining</span><span>{{(100*count/(seats|length))|round|int}}% participation</span></div>
+{% if g.chair %}
+<div class="votefoot"><span class="muted">{{icon('lock')}} Results hidden until close</span><button class="primary" data-dialog="end">{{icon('vote')}} Close voting</button></div>
+<dialog id="end">{{dismiss()}}<h2>Close voting?</h2>
+<p>{{motion.title}}</p><p>{{count}} of {{seats|length}} ballots received. Quorum requires {{motion.quorum}}. Closing publishes the final tally and prevents further votes.</p>
+<form method="post" action="/close/{{motion.id}}">{{csrf()}}<button class="primary">Close and publish</button></form></dialog>
+{% elif g.me.id not in seats %}<p class="hint">You were absent at roll call. You can view the result when voting closes.</p>
+{% elif seats[g.me.id].voted %}<p class="success">{{icon('check')}} Ballot recorded. Results will appear when voting closes.</p>
+{% else %}
+<div class="ballotbtns">
+{% for key in ['For','Against','Abstain'] if key!='Abstain' or seats[g.me.id].abstain %}
+<button class="{{key|lower}}" data-dialog="confirm" data-choice="{{key}}">{{key}}</button>
+{% endfor %}</div>
+<p class="hint">Review your choice before submitting. {% if not seats[g.me.id].abstain %}Abstention is unavailable under these rules.{% endif %}</p>
+<dialog id="confirm">{{dismiss()}}<h2>Confirm your vote</h2><p>{{motion.title}}</p>
+<form action="/vote/{{motion.id}}" method="post">{{csrf()}}<input type="hidden" name="choice">
+<p>{{countries[g.me.country]}} will vote <strong id="choice"></strong>. This cannot be changed.</p><button class="primary">Submit ballot</button></form></dialog>
+{% endif %}
+{% else %}
+<h3>{{'Ready for a vote?' if g.chair else 'Waiting for the chair'}}</h3>
+<p>{{'Quorum met.' if checked>=quorum else 'Quorum not met.'}} At least {{quorum}} approved {{'delegation' if quorum==1 else 'delegations'}} must be present.</p>
+{% if g.chair %}
+{% if checked>=quorum %}<button class="primary" data-dialog="new">{{icon('plus')}} New vote</button>
+<dialog id="new">{{dismiss()}}<h2>Open a vote</h2><p>Attendance locks until this vote closes.</p>
+<form class="stack" method="post" action="/start">{{csrf()}}
+<label>Motion title<input name="title" required maxlength="120" placeholder="e.g. Adopt draft resolution 1.2"></label>
+<label>Type<select name="kind">{% for k in kinds %}<option>{{k}}</option>{% endfor %}</select></label>
+<label>Threshold<select name="rule">{% for k in rules %}<option>{{k}}</option>{% endfor %}</select></label>
+<button class="primary">Open voting for {{checked}}</button></form></dialog>
+{% else %}<a class="primary" href="/room/delegates">Manage roll call {{icon('right')}}</a>{% endif %}
+{% elif g.me.status=='absent' %}<p>Ask the chair to mark you present before voting starts.</p>{% endif %}
+{% endif %}
+</div>
+</section>
+<section class="panel"><div class="paneltop"><h2>Recent votes</h2><a href="/room/records">View all {{icon('right')}}</a></div>
+{% for r in records[:3] %}{{record(r)}}{% else %}<p class="empty">Closed votes and final tallies will appear here.</p>{% endfor %}
+</section>
+</div>
+<aside class="column">
+<section class="panel roll"><div class="paneltop"><h2>Roll call</h2><a href="/room/delegates">{{'Manage' if g.chair else 'View all'}} {{icon('right')}}</a></div>
+{% if requests %}<a class="notice" href="/room/delegates">{{requests|length}} pending {{'request' if requests|length==1 else 'requests'}} {{icon('right')}}</a>{% endif %}
+<div class="line"><span>{{icon('delegates')}} {{checked}} / {{members|length}} present</span>{{badge('Quorum met' if checked>=quorum else 'No quorum')}}</div>
+{% for m in members[:6] %}<div class="line">{{person(m)}}{{waiting_vote(m)}}</div>
+{% else %}<p class="empty">{{'Share your code to receive registration requests.' if g.chair else 'No delegations yet.'}}</p>{% endfor %}
+{% if members|length>6 %}<a class="more" href="/room/delegates">View all {{members|length}} delegates {{icon('right')}}</a>{% endif %}
+</section>
+</aside>
+</div>
+{% elif page=='delegates' %}
+{% if requests %}
+<section class="panel pending"><div class="paneltop"><h2>Registration requests ({{requests|length}})</h2></div>
+{% for m in requests %}<div class="entry">{{person(m)}}
+<form class="actions" action="/member/{{m.id}}" method="post">{{csrf()}}
+<button class="secondary" name="action" value="remove">Decline</button>
+<button class="primary" name="action" value="approve" {% if motion %}disabled{% endif %}>Approve</button></form></div>{% endfor %}</section>
+{% endif %}
+<section class="panel">
+<div class="paneltop roster"><div><h2>Roll call</h2><small>{{checked}} of {{members|length}} present · Quorum {{quorum}}</small></div>
+<label class="search">{{icon('search')}}<input placeholder="Find a delegation" aria-label="Search roster" data-search=".member"></label></div>
+{% if g.chair and motion %}<p class="notice">{{icon('lock')}} Close voting to approve delegates or change attendance.</p>{% endif %}
+{% for m in members %}<div class="entry member" data-text="{{countries[m.country]}} {{m.name}}">{{person(m)}}
+{% if g.chair and not motion %}
+<form class="actions" action="/member/{{m.id}}" method="post">{{csrf()}}
+<select name="action" aria-label="Attendance for {{countries[m.country]}}">{% for k in ['absent','present','voting'] %}<option value="{{k}}" {% if k==m.status %}selected{% endif %}>{{labels[k]}}</option>{% endfor %}</select>
+<button class="secondary">Save</button>
+<button type="button" data-dialog="remove{{m.id}}" class="iconbtn" aria-label="Remove {{countries[m.country]}}">{{icon('close')}}</button></form>
+<dialog id="remove{{m.id}}">{{dismiss()}}<h2>Remove {{m.name}}?</h2><p>They will lose access and their seat will be available. Past tallies are preserved.</p>
+<form action="/member/{{m.id}}" method="post">{{csrf()}}<button class="against" name="action" value="remove">Remove registration</button></form></dialog>
+{% else %}
+<div class="actions">{{badge(labels[m.status])}}{% if m.id in seats %}{{waiting_vote(m)}}{% endif %}</div>
+{% endif %}</div>
+{% else %}<p class="empty">No approved delegates. Invite delegates using your room code.</p>{% endfor %}
+<p class="empty" id="nohits" hidden>No matching delegates.</p>
+</section>
+{% else %}
+<section class="panel"><div class="paneltop roster"><h2>Closed votes ({{records|length}})</h2>
+<label class="search">{{icon('search')}}<input placeholder="Find a motion" aria-label="Search records" data-search=".record"></label></div>
+{% for r in records %}{{record(r, loop.first)}}{% else %}<p class="empty">Results appear once the chair closes a vote.</p>{% endfor %}
+<p class="empty" id="nohits" hidden>No matching votes.</p></section>
+{% endif %}
+<details class="policy"><summary>{{icon('info')}} Committee voting rules {{icon('down')}}</summary>
+<p>More than half of approved delegations must be present to open voting and submit ballots for quorum. Each delegation gets one final ballot. Uncast ballots do not count. Delegates marked “Present & voting” cannot abstain. Procedural votes never allow abstentions.</p>
+<p>Abstentions count toward quorum but are excluded from the majority calculation. A simple majority requires more For than Against. Two-thirds requires at least two out of every three decisive ballots in favor. An all-abstention vote with quorum yields no decision.</p>
+<p>Participation is visible. The interface shows only aggregate results after closure. This is a classroom roll-call tool. The local database links ballots to delegations.</p>
+</details>
+{% endblock %}

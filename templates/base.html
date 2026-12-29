@@ -1,0 +1,58 @@
+{# OpenAI Codex generated the reference interface, controls and icons. #}
+{% macro icon(name) -%}
+{% set paths={
+'floor':'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+'delegates':'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0 M16 4a3.5 3.5 0 0 1 0 6.6 M18 14a5 5 0 0 1 4 5v2',
+'records':'M3 11a9 9 0 1 1 3 8 M3 5v6h5 M12 7v5l3 2',
+'right':'M5 12h14m-6-6 6 6-6 6',
+'down':'m6 9 6 6 6-6',
+'plus':'M12 4v16M4 12h16',
+'add':'M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M12.5 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0 M19 7v6M16 10h6',
+'copy':'M8 8h12v13H8z M4 16V3h11',
+'close':'m6 6 12 12 M6 18 18 6',
+'check':'m4 12 5 5 11-11',
+'download':'M12 3v12M7 10l5 5 5-5M4 17v4h16v-4',
+'lock':'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
+'search':'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6',
+'vote':'M2 16h20v5H2z M6 12H4l-2 4M18 12h2l2 4 M7 3h10v10H7z M10 8l1.5 1.5L14 7',
+'signout':'M10 3H3v18h7M8 12h13M16 7l5 5-5 5',
+'info':'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 11v5M12 7v.5',
+'globe':'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M2 12h20 M12 2C6 8 6 16 12 22C18 16 18 8 12 2'} %}
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{paths[name]}}"/></svg>
+{%- endmacro %}
+{% macro csrf() %}<input type="hidden" name="token" value="{{session.token}}">{% endmacro %}
+{% macro dismiss() %}<button class="iconbtn" type="button" aria-label="Dismiss" data-dismiss>{{icon('close')}}</button>{% endmacro %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% if g.me %}{{g.room.committee}} · {% endif %}Quorum MUN</title>
+<link rel="stylesheet" href="{{url_for('static',filename='style.css')}}">
+<script defer src="{{url_for('static',filename='room.js')}}"></script>
+</head>
+<body {% if g.me %}data-version="{{g.room.revision}}" data-uid="{{g.me.id}}"{% endif %}>
+<header>
+<div class="top wrap">
+<a href="/" class="brand"><span>{{icon('globe')}}</span>Quorum</a>
+{% if g.me %}
+{% if page!='pending' %}
+<nav>{% for p, title in [('floor','Floor'),('delegates','Delegates'),('records','Records')] %}
+<a href="/room/{{p}}" {% if p==page %}aria-current="page"{% endif %}>{{icon(p)}} {{title}}{% if p=='delegates' and requests %}<b class="num">{{requests|length}}</b>{% endif %}</a>
+{% endfor %}</nav>
+{% endif %}
+<button class="identity" data-dialog="account"><span class="avatar">{{g.me.name[0]|upper}}{{g.me.name.split()[1][0]|upper if g.me.name.split()|length>1}}</span>
+<span>{{g.me.name}}<small>{{'Chair' if g.chair else countries[g.me.country]}}</small></span>{{icon('down')}}</button>
+{% else %}<span class="muted">{{'Local demo' if demo else 'Model United Nations'}}</span>{% endif %}
+</div></header>
+{% if g.me %}
+<dialog id="account">{{dismiss()}}<h2>{{g.me.name}}</h2><p>{{g.room.committee}} · {{'Chair' if g.chair else countries[g.me.country]}}</p>
+<p>Sign in again using your name and passphrase with room code <strong>{{g.room.code}}</strong>.</p>
+{% if demo %}<p class="hint">Demo data resets when the demo server stops.</p>{% endif %}
+<form action="/logout" method="post">{{csrf()}}<button class="primary">{{icon('signout')}} Sign out</button></form></dialog>
+{% endif %}
+<main class="wrap">
+{% for category, message in get_flashed_messages(with_categories=true) %}<div class="flash {{category}}" role="status">{{message}}<button class="iconbtn" aria-label="Dismiss message" data-hide>{{icon('close')}}</button></div>{% endfor %}
+<div id="connection" role="status" hidden></div>
+{% block main %}{% endblock %}
+</main>
+</body></html>

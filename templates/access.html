@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block main %}
+<section class="welcome">
+<div class="intro">
+<div class="eyebrow">Model United Nations</div>
+<h1>Bring the committee<br>to order.</h1>
+<p>Register delegates, take roll call and run votes from a shared committee room.</p>
+</div>
+<div class="access">
+{% if demo %}<div class="demo"><strong>Explore a sample committee</strong>
+<div class="split">{% for role in ['chair','delegate'] %}<form method="post" action="/access/demo-{{role}}">{{csrf()}}<button class="primary">{{role|title}} demo {{icon('right')}}</button></form>{% endfor %}</div></div>{% endif %}
+<div class="tabs">{% for k,t in [('login','Sign in'),('join','Join room'),('create','Create room')] %}<a href="/?tab={{k}}&code={{code}}" {% if mode==k %}aria-current="page"{% endif %}>{{t}}</a>{% endfor %}</div>
+{% set create=mode=='create' %}
+<h2>{{{'create':'Set up a committee','join':'Register as a delegate','login':'Welcome back'}[mode]}}</h2>
+<form class="stack" method="post" action="/access/{{mode}}">
+{{csrf()}}
+{% if create %}
+<label>Conference<input required name="conference" maxlength="72" placeholder="Doha Model UN" value="{{request.form.get('conference','')}}"></label>
+<label>Committee<input required name="committee" maxlength="80" placeholder="General Assembly" value="{{request.form.get('committee','')}}"></label>
+{% else %}
+<label>Room code<input required maxlength="6" minlength="6" name="code" autocomplete="off" placeholder="6 characters" value="{{code}}"></label>
+{% endif %}
+<label>{{'Chair name' if create else 'Your name'}}<input required name="name" maxlength="48" autocomplete="username" placeholder="Name or alias" value="{{request.form.get('name','')}}"></label>
+{% if mode=='join' %}
+<label>Delegation<select name="country" required><option value="">Select a country or territory</option>
+{% for abbr,c in countries|dictsort(by='value') %}<option value="{{abbr}}" {% if request.form.get('country')==abbr %}selected{% endif %}>{{abbr|flag}} {{c}}</option>{% endfor %}</select></label>
+{% endif %}
+<label>{{'Passphrase' if mode=='login' else 'Choose a passphrase'}}<input type="password" autocomplete="{{'current-password' if mode=='login' else 'new-password'}}" required name="password" minlength="10" maxlength="128" placeholder="At least 10 characters"></label>
+<button class="primary">{{{'create':'Create room','join':'Request a seat','login':'Sign in'}[mode]}} {{icon('right')}}</button>
+</form>
+</div></section>
+{% endblock %}
